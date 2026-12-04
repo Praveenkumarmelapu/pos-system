@@ -10,6 +10,7 @@ export const createSaleSchema = z.object({
     })
   ).min(1, 'At least one item is required in the bill'),
   totalDiscount: z.number().nonnegative().optional().default(0),
+  redeemPoints: z.number().int().nonnegative().optional().default(0),
   paymentMethod: z.enum(['cash', 'upi', 'card', 'split', 'credit']).default('cash'),
   paidAmount: z.number().nonnegative().optional(),
   creditAmount: z.number().nonnegative().optional(),
