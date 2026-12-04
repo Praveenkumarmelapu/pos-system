@@ -15,20 +15,23 @@ router.use(authGuard, tenantContext, requireRole('owner'));
 
 router.patch('/settings', async (req, res, next) => {
   try {
-    const { name, gstin, receiptFooter, lowStockThreshold } = z.object({
+    const { name, gstin, receiptFooter, lowStockThreshold, upiId } = z.object({
       name: z.string().trim().min(2).max(120),
       gstin: z.string().trim().max(15),
       receiptFooter: z.string().trim().max(180),
-      lowStockThreshold: z.number().int().nonnegative()
+      lowStockThreshold: z.number().int().nonnegative(),
+      upiId: z.string().trim().max(60).regex(/^([A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,48})?$/, 'Enter a valid UPI ID like shopname@upi').optional()
     }).parse(req.body);
+    const set = {
+      name, gstin: gstin.toUpperCase() || null,
+      'settings.receiptFooter': receiptFooter,
+      'settings.enableGst': Boolean(gstin),
+      'settings.lowStockThresholdDefault': lowStockThreshold
+    };
+    if (upiId !== undefined) set['settings.upiId'] = upiId;
     const shop = await Shop.findOneAndUpdate(
       { shopId: req.tenant.shopId, status: 'active' },
-      { $set: {
-        name, gstin: gstin.toUpperCase() || null,
-        'settings.receiptFooter': receiptFooter,
-        'settings.enableGst': Boolean(gstin),
-        'settings.lowStockThresholdDefault': lowStockThreshold
-      } },
+      { $set: set },
       { new: true, runValidators: true }
     );
     if (!shop) return sendError(res, 'The store is unavailable.', 403, 'SHOP_INACTIVE');
