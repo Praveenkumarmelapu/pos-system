@@ -26,6 +26,7 @@ import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
 const CameraScannerModal = lazy(() => import('../../components/CameraScannerModal').then(m => ({ default: m.CameraScannerModal })));
 const QuickAddProductModal = lazy(() => import('../../components/QuickAddProductModal').then(m => ({ default: m.QuickAddProductModal })));
 import { CheckoutModal } from '../../components/CheckoutModal';
+import { HeldBills } from '../../components/HeldBills';
 import { ReceiptModal } from '../../components/ReceiptModal';
 const ProductFormModal = lazy(() => import('../../components/ProductFormModal').then(m => ({ default: m.ProductFormModal })));
 import { CustomerSelectModal } from '../../components/CustomerSelectModal';
@@ -361,6 +362,7 @@ export function BillingPage() {
         discountAmount: item.discountAmount || 0
       })),
       totalDiscount: totals.billDiscountPaise / 100,
+      redeemPoints: paymentData.redeemPoints || 0,
       paymentMethod: paymentData.paymentMethod,
       paidAmount: paymentData.paidAmount,
       creditAmount: paymentData.creditAmount,
@@ -555,16 +557,19 @@ export function BillingPage() {
             </div>
           </div>
 
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={clearCart}
-              className="text-xs text-danger hover:text-danger-text font-semibold flex items-center gap-1 hover:bg-danger-light px-2.5 py-1.5 rounded-lg transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Clear</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            <HeldBills />
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={clearCart}
+                className="text-xs text-danger hover:text-danger-text font-semibold flex items-center gap-1 hover:bg-danger-light px-2.5 py-1.5 rounded-lg transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Customer Assignment Strip */}
@@ -781,6 +786,7 @@ export function BillingPage() {
                 </h4>
               </div>
               <div className="flex items-center gap-2">
+                <HeldBills />
                 {items.length > 0 && (
                   <button
                     type="button"
