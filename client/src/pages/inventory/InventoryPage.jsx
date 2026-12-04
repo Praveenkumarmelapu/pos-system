@@ -18,6 +18,8 @@ import { ProductImage } from '../../components/ui/ProductImage';
 import { StockBadge } from '../../components/ui/StockBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { StockAlertsPanel } from '../../components/StockAlertsPanel';
+import { StockInModal } from '../../components/StockInModal';
 
 export function InventoryPage() {
   const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'movements'
@@ -29,6 +31,7 @@ export function InventoryPage() {
 
   // Stock Adjustment Modal
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [stockInOpen, setStockInOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState('');
   const [adjustType, setAdjustType] = useState('damage');
   const [delta, setDelta] = useState('');
@@ -118,6 +121,13 @@ export function InventoryPage() {
 
         <div className="flex items-center gap-2.5">
           <button
+            onClick={() => setStockInOpen(true)}
+            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Stock In (from supplier)</span>
+          </button>
+          <button
             onClick={() => {
               setSelectedProductId('');
               setAdjustModalOpen(true);
@@ -164,6 +174,8 @@ export function InventoryPage() {
           <span>Stock Movements Audit Log ({movements.length})</span>
         </button>
       </div>
+
+      <StockAlertsPanel />
 
       {/* TAB 1: Current Stock Table */}
       {activeTab === 'stock' && (
@@ -450,6 +462,7 @@ export function InventoryPage() {
           </div>
         </div>
       )}
+      <StockInModal isOpen={stockInOpen} onClose={() => setStockInOpen(false)} products={products} onSaved={loadData} />
     </div>
   );
 }
