@@ -12,15 +12,23 @@ import {
   Wallet,
   ArrowRight
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
 import { CustomerSelectModal } from './CustomerSelectModal';
 
+function hasCustomerSelected(c) {
+  return Boolean(c?.id || c?._id);
+}
+
 export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting }) {
+  const { activeShop } = useAuth();
   const { totals, billDiscount, setBillDiscount, selectedCustomer, setSelectedCustomer } = useCart();
   const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'upi' | 'card' | 'credit' | 'split'
   const [cashTendered, setCashTendered] = useState('');
   const [referenceNote, setReferenceNote] = useState('');
+  const [usePoints, setUsePoints] = useState(false);
 
   // Split payment state
   const [splitPaidAmount, setSplitPaidAmount] = useState('');
@@ -31,7 +39,11 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
 
   if (!isOpen) return null;
 
-  const grandTotalRupees = totals.grandTotalPaise / 100;
+  const customerPoints = Math.max(0, Math.floor(selectedCustomer?.loyaltyPoints || 0));
+  const maxRedeem = Math.min(customerPoints, Math.floor(totals.grandTotalPaise / 100));
+  const redeemPoints = usePoints && customerPoints > 0 ? maxRedeem : 0;
+  const grandTotalRupees = totals.grandTotalPaise / 100 - redeemPoints;
+  const pointsToEarn = hasCustomerSelected(selectedCustomer) ? Math.floor(grandTotalRupees / 100) : 0;
   const tenderedNum = parseFloat(cashTendered) || 0;
   const changeReturned = Math.max(0, tenderedNum - grandTotalRupees);
 
@@ -47,6 +59,12 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
   const currentUdhaarRupees = (selectedCustomer?.outstandingUdhaar || 0) / 100;
   const additionToKhataRupees = paymentMethod === 'credit' ? grandTotalRupees : (paymentMethod === 'split' ? splitKhataAmount : 0);
   const projectedBalanceRupees = currentUdhaarRupees + additionToKhataRupees;
+
+  const shopUpiId = (activeShop?.settings?.upiId || '').trim();
+  const upiAmount = paymentMethod === 'upi' ? grandTotalRupees : (paymentMethod === 'split' && splitPaidMethod === 'upi' ? Math.min(grandTotalRupees, splitPaidNum) : 0);
+  const upiLink = shopUpiId && upiAmount > 0
+    ? `upi://pay?pa=${encodeURIComponent(shopUpiId)}&pn=${encodeURIComponent((activeShop?.name || 'Shop').slice(0, 40))}&am=${upiAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Bill payment')}`
+    : '';
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -82,6 +100,7 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
       paymentBreakdown: breakdown,
       receivedAmount: paymentMethod === 'cash' ? (tenderedNum || grandTotalRupees) : paidAmount,
       referenceNote: referenceNote.trim(),
+      redeemPoints,
       customerId: selectedCustomer?.id || selectedCustomer?._id || null,
       customerName: selectedCustomer?.name || 'Walk-in Customer',
       customerPhone: selectedCustomer?.phone || null
@@ -113,9 +132,22 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
                 <span className="text-xs text-blue-600 font-medium">Includes taxes & applied discounts</span>
               </div>
               <span className="text-2xl font-extrabold text-blue-700">
-                {formatCurrency(totals.grandTotalPaise)}
+                {formatCurrency(Math.round(grandTotalRupees * 100))}
               </span>
             </div>
+
+            {/* Loyalty points */}
+            {hasCustomerSelected(selectedCustomer) && (customerPoints > 0 || pointsToEarn > 0) && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+                {customerPoints > 0 && (
+                  <label className="flex items-center gap-2 font-semibold text-amber-900 cursor-pointer">
+                    <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="h-4 w-4" />
+                    <span>Use {maxRedeem} of {customerPoints} points (₹{maxRedeem} off)</span>
+                  </label>
+                )}
+                {pointsToEarn > 0 && <p className="text-amber-800">Customer earns {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'} on this bill (1 point per ₹100).</p>}
+              </div>
+            )}
 
             {/* Linked Customer Card / Selector */}
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
@@ -229,6 +261,21 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
                     <p>Customer pays via Google Pay, PhonePe, Paytm, or BHIM</p>
                   </div>
                 </div>
+                {upiLink ? (
+                  <div className="flex flex-col items-center gap-2 py-2">
+                    <div className="keep-light p-3 bg-white border border-slate-200 rounded-xl">
+                      <QRCodeSVG value={upiLink} size={200} level="M" />
+                    </div>
+                    <p className="text-sm font-extrabold text-slate-800">Pay ₹{upiAmount.toFixed(2)}</p>
+                    <p className="text-[11px] text-slate-500 font-mono">{shopUpiId}</p>
+                    <a href={upiLink} className="text-[11px] font-bold text-blue-600 underline sm:hidden">Open UPI app on this phone</a>
+                    <p className="text-[11px] text-slate-500 text-center">Confirm the payment shows in your UPI app before completing the sale.</p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                    {shopUpiId ? 'Enter the amount to show the QR.' : 'No UPI ID set. Owner: add it in Settings > UPI Payments to show a payment QR here.'}
+                  </p>
+                )}
                 <input
                   type="text"
                   placeholder="UPI Reference No. or Txn ID (Optional)"
@@ -297,6 +344,13 @@ export function CheckoutModal({ isOpen, onClose, onCompleteSale, isSubmitting })
                     </select>
                   </div>
                 </div>
+
+                {splitPaidMethod === 'upi' && upiLink && (
+                  <div className="keep-light flex flex-col items-center gap-1 bg-white rounded-lg border border-amber-200 p-3">
+                    <QRCodeSVG value={upiLink} size={170} level="M" />
+                    <p className="text-xs font-bold text-slate-800">Pay ₹{upiAmount.toFixed(2)} to {shopUpiId}</p>
+                  </div>
+                )}
 
                 {/* Remaining to Khata */}
                 <div className="p-3 bg-white rounded-lg border border-amber-200 flex items-center justify-between">
