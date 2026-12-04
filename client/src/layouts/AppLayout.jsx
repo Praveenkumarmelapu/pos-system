@@ -26,6 +26,9 @@ import {
   Tag,
   KeyRound,
   Languages,
+  FileText,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -34,32 +37,48 @@ import { t, setLanguage, useLanguage } from '../utils/i18n';
 
 const NAV_SECTIONS = [
   {
-    labelKey: 'sectionMain',
+    labelKey: 'navSell',
     items: [
-      { to: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ['owner', 'manager'] },
       { to: '/pos', labelKey: 'newBill', icon: ShoppingCart, highlight: true },
-      { to: '/products', labelKey: 'products', icon: Package },
-      { to: '/categories', labelKey: 'categories', icon: Tag },
-      { to: '/inventory', labelKey: 'inventory', icon: Layers, roles: ['owner', 'manager'] },
-      { to: '/reports', labelKey: 'salesReturns', icon: ReceiptText },
+      { to: '/dashboard', labelKey: 'navToday', icon: LayoutDashboard, roles: ['owner', 'manager'] },
     ],
   },
   {
-    labelKey: 'sectionCustomers',
+    labelKey: 'navStock',
+    items: [
+      { to: '/products', labelKey: 'products', icon: Package },
+      { to: '/inventory', labelKey: 'navStockIn', icon: Layers, roles: ['owner', 'manager'] },
+      { to: '/categories', labelKey: 'categories', icon: Tag },
+    ],
+  },
+  {
+    labelKey: 'navMoney',
     items: [
       { to: '/customers', labelKey: 'customers', icon: Users },
-      { to: '/khata', labelKey: 'khata', icon: Wallet },
+      { to: '/khata', labelKey: 'navKhata', icon: Wallet },
+      { to: '/day-close', labelKey: 'navDayClose', icon: ReceiptText, roles: ['owner', 'manager'] },
+      { to: '/insights', labelKey: 'navInsights', icon: TrendingUp, roles: ['owner', 'manager'] },
+      { to: '/reports', labelKey: 'navBills', icon: FileText },
     ],
   },
   {
-    labelKey: 'sectionManagement',
+    labelKey: 'navSetup',
     items: [
-      { to: '/employees', labelKey: 'employees', icon: UserCheck, roles: ['owner'] },
-      { to: '/hardware', labelKey: 'hardware', icon: Printer },
-      { to: '/settings', labelKey: 'settings', icon: Settings, roles: ['owner'] },
+      { to: '/employees', labelKey: 'navStaff', icon: UserCheck, roles: ['owner'] },
+      { to: '/hardware', labelKey: 'navPrinters', icon: Printer },
+      { to: '/settings', labelKey: 'navShop', icon: Settings, roles: ['owner'] },
     ],
   },
 ];
+
+function useDarkMode() {
+  const [dark, setDark] = useState(() => localStorage.getItem('pos_dark') === '1');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('pos_dark', dark ? '1' : '0');
+  }, [dark]);
+  return [dark, setDark];
+}
 
 function NavItem({ item, collapsed, cartCount }) {
   const Icon = item.icon;
@@ -96,6 +115,7 @@ function NavItem({ item, collapsed, cartCount }) {
 
 function SidebarContent({ user, activeShop, isSuperAdmin, logout, cartCount, collapsed, onClose }) {
   const language = useLanguage();
+  const [dark, setDark] = useDarkMode();
   const adminItems = isSuperAdmin
     ? [{ to: '/admin', labelKey: 'superAdmin', icon: ShieldCheck }]
     : [];
@@ -161,6 +181,19 @@ function SidebarContent({ user, activeShop, isSuperAdmin, logout, cartCount, col
           </div>
         )}
       </nav>
+
+      {/* Dark mode */}
+      <div className={`px-3 pb-2 shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
+        <button
+          onClick={() => setDark((d) => !d)}
+          title={t('darkMode')}
+          aria-label={t('darkMode')}
+          className={`flex items-center gap-2 rounded-md text-slate-400 hover:bg-white/5 hover:text-slate-200 transition-colors ${collapsed ? 'p-2' : 'w-full px-3 py-2 text-[12px] font-medium'}`}
+        >
+          {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+          {!collapsed && <span>{t('darkMode')}: {dark ? 'On' : 'Off'}</span>}
+        </button>
+      </div>
 
       {/* Language Toggle */}
       <div className={`px-3 pb-2 shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
