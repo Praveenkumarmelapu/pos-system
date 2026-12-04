@@ -18,6 +18,8 @@ const BulkLabelPage = lazy(() => import('./pages/products/BulkLabelPage').then(m
 const CategoriesPage = lazy(() => import('./pages/categories/CategoriesPage').then(m => ({ default: m.CategoriesPage })));
 const InventoryPage = lazy(() => import('./pages/inventory/InventoryPage').then(m => ({ default: m.InventoryPage })));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage').then(m => ({ default: m.ReportsPage })));
+const DayClosePage = lazy(() => import('./pages/reports/DayClosePage').then(m => ({ default: m.DayClosePage })));
+const SalesInsightsPage = lazy(() => import('./pages/reports/SalesInsightsPage').then(m => ({ default: m.SalesInsightsPage })));
 const CustomersPage = lazy(() => import('./pages/customers/CustomersPage').then(m => ({ default: m.CustomersPage })));
 const EmployeesPage = lazy(() => import('./pages/employees/EmployeesPage').then(m => ({ default: m.EmployeesPage })));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
@@ -125,6 +127,8 @@ export function App() {
               <Route path="/khata" element={<KhataDashboardPage />} />
               <Route path="/khata/:customerId" element={<CustomerLedgerPage />} />
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/day-close" element={<DayClosePage />} />
+              <Route path="/insights" element={<SalesInsightsPage />} />
               <Route path="/customers" element={<CustomersPage />} />
               <Route path="/hardware" element={<HardwarePage />} />
               <Route path="/employees" element={<EmployeesPage />} />
