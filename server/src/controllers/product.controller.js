@@ -152,6 +152,7 @@ export async function createProduct(req, res, next) {
       minStockThreshold: validated.minStockThreshold ?? req.tenant.settings?.lowStockThresholdDefault ?? 5,
       unit: validated.unit || 'pcs',
       packSize: validated.packSize || '',
+      expiryDate: validated.expiryDate ? new Date(validated.expiryDate) : null,
       isActive: true
     });
 
@@ -284,6 +285,7 @@ export async function updateProduct(req, res, next) {
     if (validated.minStockThreshold !== undefined) product.minStockThreshold = validated.minStockThreshold;
     if (validated.unit !== undefined) product.unit = validated.unit;
     if (validated.packSize !== undefined) product.packSize = validated.packSize;
+    if (validated.expiryDate !== undefined) product.expiryDate = validated.expiryDate ? new Date(validated.expiryDate) : null;
 
     await product.save();
     return sendSuccess(res, product, 'Product updated successfully');
