@@ -1,6 +1,6 @@
 import { Sale } from '../models/Sale.js';
 import { Product } from '../models/Product.js';
-import { sendSuccess } from '../utils/response.js';
+import { sendSuccess, sendError } from '../utils/response.js';
 
 /**
  * Returns UTC Date object corresponding to the start of today in Asia/Kolkata (+05:30)
@@ -469,6 +469,145 @@ export async function getGstSummary(req, res, next) {
           sgst: bucket.taxAmount - Math.round(bucket.taxAmount / 2)
         }))
     }, 'GST summary retrieved');
+  } catch (err) {
+    next(err);
+  }
+}
+
+
+function istDayRange(dateStr) {
+  const valid = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  if (!valid) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const offset = (5 * 60 + 30) * 60 * 1000;
+  const start = new Date(Date.UTC(y, m - 1, d) - offset);
+  if (Number.isNaN(start.getTime())) return null;
+  return { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
+}
+
+function todayIST() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+/** Day-end closing report: totals by payment mode, refunds, and expected cash in the drawer. */
+export async function getClosingReport(req, res, next) {
+  try {
+    const shopId = req.tenant.shopId;
+    const date = req.query.date || todayIST();
+    const range = istDayRange(date);
+    if (!range) return sendError(res, 'Use a date like 2026-12-04.', 400, 'BAD_DATE');
+
+    const payments = await getPaymentBreakdownData(shopId, range.start, range.end);
+    const [totals] = await Sale.aggregate([
+      { $match: { shopId, status: { $in: ['completed', 'partially_returned'] }, saleDate: { $gte: range.start, $lt: range.end } } },
+      { $group: { _id: null, gross: { $sum: '$grandTotal' }, discount: { $sum: '$totalDiscount' }, tax: { $sum: '$totalTax' }, cost: { $sum: '$totalCost' }, first: { $min: '$invoiceNumber' }, last: { $max: '$invoiceNumber' } } }
+    ]);
+    const refunds = await Sale.aggregate([
+      { $match: { shopId, 'returns.returnedAt': { $gte: range.start, $lt: range.end } } },
+      { $unwind: '$returns' },
+      { $match: { 'returns.returnedAt': { $gte: range.start, $lt: range.end } } },
+      { $group: { _id: '$returns.refundMethod', amount: { $sum: '$returns.refundAmount' }, count: { $sum: 1 } } }
+    ]);
+    const refundBy = Object.fromEntries(refunds.map((r) => [r._id, r.amount]));
+    const refundTotal = refunds.reduce((sum, r) => sum + r.amount, 0);
+    const cashIn = payments.cash.amount;
+    const cashRefunds = refundBy.cash || 0;
+    const gross = totals?.gross || 0;
+
+    return sendSuccess(res, {
+      date,
+      bills: payments.totalBills,
+      grossSales: gross,
+      refundTotal,
+      netSales: gross - refundTotal,
+      discountTotal: totals?.discount || 0,
+      taxTotal: totals?.tax || 0,
+      estimatedProfit: gross - (totals?.tax || 0) - (totals?.cost || 0) - refundTotal,
+      firstInvoice: totals?.first || null,
+      lastInvoice: totals?.last || null,
+      cash: payments.cash,
+      upi: payments.upi,
+      card: payments.card,
+      credit: payments.credit,
+      refundsByMethod: refundBy,
+      expectedCashInDrawer: cashIn - cashRefunds
+    }, 'Closing report');
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Product-wise and category-wise sales with profit margin for a date range. */
+export async function getProductSalesReport(req, res, next) {
+  try {
+    const shopId = req.tenant.shopId;
+    const from = istDayRange(req.query.from || todayIST());
+    const to = istDayRange(req.query.to || req.query.from || todayIST());
+    if (!from || !to || to.end <= from.start) return sendError(res, 'Use dates like 2026-12-01.', 400, 'BAD_DATE');
+
+    const rows = await Sale.aggregate([
+      { $match: { shopId, status: { $in: ['completed', 'partially_returned'] }, saleDate: { $gte: from.start, $lt: to.end } } },
+      { $unwind: '$items' },
+      { $group: {
+        _id: '$items.productId',
+        name: { $first: '$items.name' },
+        quantity: { $sum: '$items.quantity' },
+        revenue: { $sum: { $subtract: ['$items.lineTotal', '$items.taxAmount'] } },
+        cost: { $sum: { $multiply: ['$items.purchasePrice', '$items.quantity'] } }
+      } },
+      { $sort: { revenue: -1 } },
+      { $limit: 500 }
+    ]);
+    const products = await Product.find({ shopId, _id: { $in: rows.map((r) => r._id) } }).select('category unit');
+    const byId = new Map(products.map((p) => [p._id.toString(), p]));
+
+    const products_ = rows.map((r) => {
+      const profit = r.revenue - Math.round(r.cost);
+      return {
+        productId: r._id,
+        name: r.name,
+        category: byId.get(r._id.toString())?.category || 'Others',
+        unit: byId.get(r._id.toString())?.unit || 'pcs',
+        quantity: Math.round(r.quantity * 1000) / 1000,
+        revenue: r.revenue,
+        cost: Math.round(r.cost),
+        profit,
+        marginPercent: r.revenue > 0 ? Number(((profit / r.revenue) * 100).toFixed(1)) : 0
+      };
+    });
+    const catMap = new Map();
+    for (const p of products_) {
+      const c = catMap.get(p.category) || { category: p.category, quantity: 0, revenue: 0, cost: 0, profit: 0 };
+      c.quantity += p.quantity; c.revenue += p.revenue; c.cost += p.cost; c.profit += p.profit;
+      catMap.set(p.category, c);
+    }
+    const categories = [...catMap.values()]
+      .map((c) => ({ ...c, quantity: Math.round(c.quantity * 1000) / 1000, marginPercent: c.revenue > 0 ? Number(((c.profit / c.revenue) * 100).toFixed(1)) : 0 }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    return sendSuccess(res, { products: products_, categories }, 'Product sales report');
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Items that are low on stock, expired, or expiring within 30 days. */
+export async function getStockAlerts(req, res, next) {
+  try {
+    const shopId = req.tenant.shopId;
+    const soon = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const [expiring, lowStock] = await Promise.all([
+      Product.find({ shopId, isActive: true, expiryDate: { $ne: null, $lte: soon } }).sort({ expiryDate: 1 }).limit(100)
+        .select('name barcode stockQuantity unit expiryDate'),
+      Product.find({ shopId, isActive: true, $expr: { $lte: ['$stockQuantity', '$minStockThreshold'] } }).sort({ stockQuantity: 1 }).limit(100)
+        .select('name barcode stockQuantity minStockThreshold unit')
+    ]);
+    const now = Date.now();
+    return sendSuccess(res, {
+      expired: expiring.filter((p) => p.expiryDate.getTime() < now),
+      expiringSoon: expiring.filter((p) => p.expiryDate.getTime() >= now),
+      lowStock
+    }, 'Stock alerts');
   } catch (err) {
     next(err);
   }
