@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Store, Printer, Save, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Store, QrCode, Printer, Save, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 
@@ -10,6 +10,7 @@ export function SettingsPage() {
   const [gstin, setGstin] = useState(activeShop?.gstin ?? '');
   const [receiptFooter, setReceiptFooter] = useState(activeShop?.settings?.receiptFooter ?? '');
   const [lowStockThreshold, setLowStockThreshold] = useState(String(activeShop?.settings?.lowStockThresholdDefault ?? 5));
+  const [upiId, setUpiId] = useState(activeShop?.settings?.upiId ?? '');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +21,7 @@ export function SettingsPage() {
     setSaved(false);
     setError('');
     try {
-      await api.patch('/shop/settings', { name: shopName, gstin, receiptFooter, lowStockThreshold: Number(lowStockThreshold) });
+      await api.patch('/shop/settings', { name: shopName, gstin, receiptFooter, lowStockThreshold: Number(lowStockThreshold), upiId: upiId.trim() });
       setSaved(true);
       await refreshSession().catch(() => {});
     } catch (err) {
@@ -100,6 +101,29 @@ export function SettingsPage() {
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono uppercase"
               />
             </div>
+          </div>
+        </div>
+
+        {/* UPI payments */}
+        <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)] space-y-3">
+          <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
+            <QrCode className="h-4 w-4 text-blue-600" />
+            <span>UPI Payments</span>
+          </h3>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Shop UPI ID</label>
+            <input
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              placeholder="shopname@okaxis"
+              value={upiId}
+              onChange={(e) => setUpiId(e.target.value)}
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono"
+            />
+            <span className="text-[10px] text-slate-400 mt-1 block">
+              At checkout, choosing UPI shows a QR with the bill amount filled in. The customer scans it with any UPI app and the money goes straight to this UPI ID.
+            </span>
           </div>
         </div>
 
