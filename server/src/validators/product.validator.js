@@ -18,7 +18,8 @@ export const createProductSchema = z.object({
   stockQuantity: z.number().nonnegative().default(0),
   minStockThreshold: z.number().nonnegative().optional().default(5),
   unit: z.string().optional().default('pcs'),
-  packSize: z.string().optional().default('')
+  packSize: z.string().optional().default(''),
+  expiryDate: z.string().nullable().optional()
 });
 
 export const updateProductSchema = createProductSchema.partial();
