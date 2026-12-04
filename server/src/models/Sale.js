@@ -94,6 +94,8 @@ const saleSchema = new mongoose.Schema(
       type: Number,
       required: true // In Paise
     },
+    loyaltyEarned: { type: Number, default: 0 },
+    loyaltyRedeemed: { type: Number, default: 0 },
     totalDiscount: {
       type: Number,
       default: 0
