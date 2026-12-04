@@ -1,3 +1,4 @@
+import { StockAlertsPanel } from '../../components/StockAlertsPanel';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   TrendingUp,
@@ -193,6 +194,8 @@ export function DashboardPage() {
           <button type="button" onClick={load} className="btn btn-secondary">Retry</button>
         </div>
       ) : <>
+      <StockAlertsPanel />
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <KPICard
           label="Sales today"
