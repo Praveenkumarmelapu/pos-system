@@ -97,6 +97,10 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    expiryDate: {
+      type: Date,
+      default: null
+    },
     isActive: {
       type: Boolean,
       default: true,
