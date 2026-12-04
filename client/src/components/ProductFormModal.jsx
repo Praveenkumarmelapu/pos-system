@@ -64,6 +64,7 @@ export function ProductFormModal({
   const [taxRate, setTaxRate] = useState(0);
   const [stockQuantity, setStockQuantity] = useState('10');
   const [minStockThreshold, setMinStockThreshold] = useState('5');
+  const [expiryDate, setExpiryDate] = useState('');
   const [isVerifiedMrp, setIsVerifiedMrp] = useState(false);
 
   // Lookup & Auto-Detection State
@@ -123,6 +124,7 @@ export function ProductFormModal({
       setTaxRate(product.taxRate || 0);
       setStockQuantity(product.stockQuantity?.toString() || '0');
       setMinStockThreshold(product.minStockThreshold?.toString() || '5');
+      setExpiryDate(product.expiryDate ? String(product.expiryDate).slice(0, 10) : '');
       setLookupSource(null);
       setLookupStatus('complete');
       setPriceAutoDetected(false);
@@ -150,6 +152,7 @@ export function ProductFormModal({
       setTaxRate(0);
       setStockQuantity('10');
       setMinStockThreshold(defaultThreshold);
+      setExpiryDate('');
       setLookupSource(null);
       setLookupStatus('none');
       setPriceAutoDetected(false);
@@ -295,7 +298,8 @@ export function ProductFormModal({
       minStockThreshold:
         minStockThreshold === '' ? Number(defaultThreshold) : Number(minStockThreshold),
       unit,
-      packSize: packSize.trim()
+      packSize: packSize.trim(),
+      expiryDate: expiryDate || null
     };
 
     try {
@@ -703,6 +707,17 @@ export function ProductFormModal({
                 value={minStockThreshold}
                 onChange={(e) => setMinStockThreshold(e.target.value)}
                 placeholder="5"
+                className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Expiry Date (optional)
+              </label>
+              <input
+                type="date"
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
                 className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold focus:outline-none"
               />
             </div>
