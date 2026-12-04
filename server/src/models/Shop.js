@@ -79,6 +79,7 @@ const shopSchema = new mongoose.Schema(
       defaultGstRate: { type: Number, default: 5 },
       receiptHeader: { type: String, default: '' },
       receiptFooter: { type: String, default: 'Thank you! Visit Again.' },
+      upiId: { type: String, trim: true, default: '' },
       lowStockThresholdDefault: { type: Number, default: 5 },
       allowNegativeStock: { type: Boolean, default: false }
     }
