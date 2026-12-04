@@ -91,7 +91,22 @@ export async function createSale(req, res, next) {
       });
     }
 
-    const billDiscountPaise = validated.totalDiscount ? rupeesToPaise(validated.totalDiscount) : 0;
+    let billDiscountPaise = validated.totalDiscount ? rupeesToPaise(validated.totalDiscount) : 0;
+
+    // Loyalty redemption: 1 point = Rs 1 off the bill. Needs a registered customer.
+    let redeemPoints = 0;
+    if (validated.redeemPoints > 0) {
+      if (!validated.customerId) {
+        return sendError(res, 'Select a registered customer to use loyalty points.', 400, 'CUSTOMER_REQUIRED_FOR_POINTS');
+      }
+      const loyaltyCustomer = await Customer.findOne({ _id: validated.customerId, shopId });
+      if (!loyaltyCustomer) {
+        return sendError(res, 'Selected customer does not exist in this shop.', 404, 'CUSTOMER_NOT_FOUND');
+      }
+      const payablePaise = Math.max(0, subtotal + totalTax - billDiscountPaise);
+      redeemPoints = Math.min(validated.redeemPoints, loyaltyCustomer.loyaltyPoints || 0, Math.floor(payablePaise / 100));
+      billDiscountPaise += redeemPoints * 100;
+    }
     const finalAmount = Math.max(0, subtotal + totalTax - billDiscountPaise);
 
     // Calculate paidAmount and creditAmount in integer Paise
@@ -162,6 +177,18 @@ export async function createSale(req, res, next) {
       }
     }));
 
+    if (redeemPoints > 0) {
+      const deducted = await Customer.findOneAndUpdate(
+        { _id: validated.customerId, shopId, loyaltyPoints: { $gte: redeemPoints } },
+        { $inc: { loyaltyPoints: -redeemPoints } }
+      );
+      if (!deducted) {
+        return sendError(res, 'Not enough loyalty points.', 400, 'INSUFFICIENT_POINTS');
+      }
+    }
+    // Earn 1 point per Rs 100 paid on the bill (registered customers only).
+    const loyaltyEarned = validated.customerId ? Math.floor(finalAmount / 10000) : 0;
+
     await Product.bulkWrite(stockBulkOps);
 
     // 6. Create Sale Record
@@ -177,6 +204,8 @@ export async function createSale(req, res, next) {
       items: saleItems,
       subtotal,
       totalDiscount: billDiscountPaise,
+      loyaltyEarned,
+      loyaltyRedeemed: redeemPoints,
       totalTax,
       grandTotal: finalAmount,
       totalCost,
@@ -225,7 +254,8 @@ export async function createSale(req, res, next) {
             $inc: {
               totalPurchases: finalAmount,
               totalBills: 1,
-              outstandingUdhaar: creditPaise
+              outstandingUdhaar: creditPaise,
+              loyaltyPoints: loyaltyEarned
             }
           },
           { new: true }
@@ -250,7 +280,7 @@ export async function createSale(req, res, next) {
         await Customer.findOneAndUpdate(
           { _id: validated.customerId, shopId },
           {
-            $inc: { totalPurchases: finalAmount, totalBills: 1 }
+            $inc: { totalPurchases: finalAmount, totalBills: 1, loyaltyPoints: loyaltyEarned }
           }
         );
       }
