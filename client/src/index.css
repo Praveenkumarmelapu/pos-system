@@ -143,3 +143,9 @@
     min-height: 40px;
   }
 }
+
+
+/* Dark mode: invert the page, then flip images and anything marked keep-light back. */
+html.dark { filter: invert(1) hue-rotate(180deg); background: #fff; }
+html.dark img, html.dark video, html.dark .keep-light { filter: invert(1) hue-rotate(180deg); }
+@media print { html.dark, html.dark img, html.dark .keep-light { filter: none; } }
