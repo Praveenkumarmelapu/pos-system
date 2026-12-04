@@ -32,6 +32,10 @@ const customerSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    loyaltyPoints: {
+      type: Number,
+      default: 0
+    },
     outstandingUdhaar: {
       type: Number,
       default: 0 // In Paise (credit owed to shop)
