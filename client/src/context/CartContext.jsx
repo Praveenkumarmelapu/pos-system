@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 
 const CartContext = createContext(null);
 
@@ -7,6 +7,13 @@ export function CartProvider({ children }) {
   const [billDiscount, setBillDiscount] = useState(0); // in Rupees
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [notes, setNotes] = useState('');
+  const [heldBills, setHeldBills] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('pos_held_bills') || '[]'); } catch { return []; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('pos_held_bills', JSON.stringify(heldBills)); } catch { /* storage full or blocked */ }
+  }, [heldBills]);
 
   // Add or increment item
   const addItem = (product, quantity = 1) => {
@@ -68,6 +75,37 @@ export function CartProvider({ children }) {
     setNotes('');
   };
 
+  const snapshot = () => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    savedAt: new Date().toISOString(),
+    items,
+    billDiscount,
+    customer: selectedCustomer,
+    notes
+  });
+
+  // Park the current bill so the next customer can be served, then resume it later.
+  const holdCurrent = () => {
+    if (items.length === 0) return;
+    setHeldBills((prev) => [snapshot(), ...prev].slice(0, 20));
+    clearCart();
+  };
+
+  const resumeHeld = (id) => {
+    const bill = heldBills.find((b) => b.id === id);
+    if (!bill) return;
+    setHeldBills((prev) => {
+      const rest = prev.filter((b) => b.id !== id);
+      return items.length > 0 ? [snapshot(), ...rest].slice(0, 20) : rest;
+    });
+    setItems(bill.items);
+    setBillDiscount(bill.billDiscount || 0);
+    setSelectedCustomer(bill.customer || null);
+    setNotes(bill.notes || '');
+  };
+
+  const discardHeld = (id) => setHeldBills((prev) => prev.filter((b) => b.id !== id));
+
   // Authoritative calculations (computed in paise)
   const totals = useMemo(() => {
     let subtotalPaise = 0;
@@ -108,6 +146,10 @@ export function CartProvider({ children }) {
         updateItemDiscount,
         removeItem,
         clearCart,
+        heldBills,
+        holdCurrent,
+        resumeHeld,
+        discardHeld,
         billDiscount,
         setBillDiscount,
         selectedCustomer,
